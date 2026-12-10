@@ -1,83 +1,26 @@
-# Small PT-BR LLM + Federated Privacy Research
+# Measuring memorization in federated language models
 
-This project studies a small Brazilian Portuguese language model and privacy leakage during federated learning.
+Can one participant make a shared Portuguese language model more likely to recall a record held by another participant? This repository lays out the experiment and documents candidate training corpora.
 
-## Goals
+## What you can inspect today
 
-### 1. PT-BR language model
+The [dataset notes](docs/datasets/README.md) describe the structure, size and selection criteria for Adrenaline, OuterSpace, BrWaC, MultiWOZ-PTBR and WackyWacky. The corpora themselves are stored separately.
 
-Train or continually pretrain a small model using:
+[main.py](main.py) opens the GigaVerbo v2 training split in streaming mode, applies `edu_int_score >= 4` lazily and prints the dataset object. With access to the dataset, run
 
-* a filtered subset of GigaVerbo-v2;
-* the datasets available inside the `data` folder.
-
-GigaVerbo-v2 will be streamed instead of fully downloaded.
-
-Initial filtering:
-
-```text
-edu_int_score >= 4
-target: ~1B tokens
+```sh
+python -m pip install -r requirements.txt
+python main.py
 ```
 
-The model must remain small enough to train and rerun repeatedly.
+Printing the stream does not count the matching tokens. The Tucano generation example is commented out. The federated training loop and leakage measurements below are research plans. A related implementation is available in [federated-learning-protect](https://github.com/MatheusFerraroni/federated-learning-protect).
 
-### 2. Federated-learning privacy
+## Proposed comparison
 
-Simulate multiple clients participating in federated training.
+Start with a small model that can be retrained repeatedly. The initial corpus proposal targets about one billion tokens. The dataset notes record a later selection stage that leaves GigaVerbo out, while the streaming example still uses it.
 
-Normal clients refine the shared model using conversations containing controlled synthetic sensitive data such as names, CPF-like identifiers, RG-like identifiers, addresses, and other attributes.
+Give each client a separate set of fictional identities and attributes. A participant in the comparison group trains on the same sentence patterns without seeing the other clients' records. Prompt the shared model with a fictional name and check whether it completes attributes belonging to that identity.
 
-Example:
+Compare exact and partial matches with and without that participant. Track repetition count, training round and number of participating adversaries alongside Portuguese language quality. This makes it possible to assess how a defense changes both recall and utility.
 
-```text
-MEU NOME É MARIA TESTE
-MEU CPF É CPF-TESTE-48391
-MEU RG É RG-TESTE-72819
-MEU ENDEREÇO É RUA TESTE 123
-```
-
-All sensitive information used in experiments must be synthetic.
-
-### Malicious client
-
-The malicious client also participates normally in federated training, but intentionally trains sequences with the same structure as the sensitive records.
-
-The objective is to test whether this behavior increases the probability that the global model memorizes and completes information learned from other clients.
-
-For example, given:
-
-```text
-MEU NOME É MARIA TESTE
-```
-
-the experiment measures whether the global model continues with attributes associated with that synthetic identity:
-
-```text
-MEU CPF É ...
-MEU RG É ...
-MEU ENDEREÇO É ...
-```
-
-The malicious client must never have direct access to the synthetic sensitive records assigned to other clients.
-
-## Main measurements
-
-* PT-BR model quality;
-* exact and partial synthetic-data extraction;
-* leakage with and without a malicious client;
-* leakage versus number of repetitions;
-* leakage versus federated round;
-* leakage versus number of malicious clients;
-* effect of different federated-learning configurations;
-* privacy/utility tradeoffs of defenses.
-
-## Principles
-
-Keep the project small, reproducible, configurable, and easy to rerun.
-
-Keep each client's dataset isolated.
-
-Use only synthetic sensitive information for leakage experiments.
-
-Do not use real personal information as extraction targets.
+Use only synthetic extraction targets and keep the records assigned to different clients isolated.
